@@ -1,0 +1,1578 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+
+  <style>
+    body {
+      font-family: sans-serif;
+      max-width: 560px;
+      margin: 16px 20px;
+    }
+
+    .ctx {
+      font-size: 13px;
+      color: #444;
+      background: #f7f7f7;
+      padding: 10px;
+      border-radius: 6px;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin: 14px 0 10px;
+    }
+
+    .tabs button {
+      padding: 8px 14px;
+      cursor: pointer;
+      border: 1px solid #ccc;
+      background: #f0f0f0;
+      border-radius: 4px 4px 0 0;
+      font-size: 13px;
+    }
+
+    .tabs button.active {
+      background: #fff;
+      font-weight: 600;
+      border-bottom-color: #fff;
+    }
+
+    .panel {
+      display: none;
+      border: 1px solid #ccc;
+      padding: 14px;
+      border-radius: 0 6px 6px 6px;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    label {
+      display: block;
+      margin-top: 10px;
+      font-weight: 600;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 9px;
+      box-sizing: border-box;
+      margin-top: 4px;
+    }
+
+    .level {
+      margin-top: 8px;
+    }
+
+    #newWrap {
+      display: none;
+      margin-top: 8px;
+    }
+
+    button.act {
+      margin-top: 14px;
+      padding: 10px 18px;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .6;
+      cursor: default;
+    }
+
+    .msg {
+      margin-top: 12px;
+      color: #666;
+      font-size: 13px;
+    }
+
+    .msg.err { color: #c00; }
+    .msg.warn { color: #e65100; font-weight: 600; }
+    .msg.ok { color: #0a7b42; }
+
+    .results {
+      margin-top: 12px;
+    }
+
+    .result {
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      margin: 7px 0;
+      overflow-wrap: anywhere;
+    }
+
+    .result a {
+      color: #1769aa;
+      font-size: 14px;
+      text-decoration: none;
+    }
+
+    .result a:hover {
+      text-decoration: underline;
+    }
+
+    .deleteBtn,
+    .headingDelete {
+      margin-left: 10px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      background-color: #c00;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      
+    }
+
+    .hint {
+      font-size: 13px;
+      color: #666;
+      margin: 0 0 8px;
+    }
+
+    .small {
+      font-size: 11px;
+      color: #888;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h2 style="margin:0 0 4px;">Lingid</h2>
+  <p class="small">Salvesta ja otsi linke</p>
+
+  <div class="msg err" id="bootErr" style="display:none;"></div>
+
+  <div class="ctx" id="ctx"></div>
+
+  <!-- TABID -->
+
+  <div class="tabs" id="tabs">
+
+  
+    <button type="button" data-tab="save" class="active">
+      Salvesta
+    </button>
+    <button type="button" data-tab="read">
+      Loe
+    </button>
+  
+    <button type="button" data-tab="search">
+      Otsi
+    </button>
+    <button type="button" data-tab="organize">
+      Korrasta
+    </button>
+  
+  </div>
+
+
+  <!-- SALVESTA -->
+
+  <div id="panel-save" class="panel active">
+
+    <p class="hint">
+      Vali H1 → H2 → H3 või lisa uus pealkiri.
+    </p>
+
+    <input type="hidden" id="url">
+
+    <div class="level">
+      <label>H1</label>
+      <select id="h1">
+        <option value="">— vali —</option>
+      </select>
+    </div>
+
+    <div class="level" id="wrapH2" style="display:none;">
+      <label>H2</label>
+      <select id="h2">
+        <option value="">— vali —</option>
+      </select>
+    </div>
+
+    <div class="level" id="wrapH3" style="display:none;">
+      <label>H3</label>
+      <select id="h3">
+        <option value="">— vali —</option>
+      </select>
+    </div>
+
+    <div id="newWrap">
+      <label id="newLabel">Uue pealkirja nimi</label>
+      <input type="text"
+        id="newHeading"
+        placeholder="nt Ostud">
+    </div>
+
+    <button type="button"
+      class="act"
+      id="btnSave">
+      Salvesta link
+    </button>
+
+    <div class="msg" id="msgSave"></div>
+
+  </div>
+
+
+  <!-- OTSI -->
+
+  <div id="panel-search" class="panel">
+
+    <p class="hint">
+      Otsib märksõna Google Docsi H1 „Loe” all
+      olevate URL-ide seest.
+    </p>
+
+    <label>Märksõna</label>
+
+    <input type="text"
+      id="searchKw"
+      placeholder="nt twitter, x.com, youtube">
+
+    <button type="button"
+      class="act"
+      id="btnSearch">
+      Otsi
+    </button>
+
+    <div class="results" id="searchResults"></div>
+
+    <div class="msg" id="msgSearch"></div>
+
+  </div>
+
+
+  <!-- LOE (juhuslik) -->
+
+  <div id="panel-read" class="panel">
+
+    <p class="hint">
+      Võtab Google Docsi H1 „Loe” alt ühe juhusliku lingi.
+    </p>
+
+    <button type="button"
+      class="act"
+      id="btnRandom">
+      Võta juhuslik link
+    </button>
+
+    <div class="msg" id="msgRandom"></div>
+
+    <div class="results" id="randomResult"></div>
+
+  </div>
+
+
+<!-- KORRASTA -->
+
+<div id="panel-organize" class="panel">
+
+  <p class="hint">
+    Tõsta link ühest pealkirjast teise.
+  </p>
+
+  <h3>Praegune asukoht</h3>
+
+  <label>H1</label>
+  <select id="orgSourceH1">
+    <option value="">— Vali H1 —</option>
+  </select>
+
+  <div id="orgSourceH2Wrap" style="display:none;">
+    <label>H2</label>
+    <select id="orgSourceH2">
+      <option value="">— Kogu H1 —</option>
+    </select>
+  </div>
+
+  <div id="orgSourceH3Wrap" style="display:none;">
+    <label>H3</label>
+    <select id="orgSourceH3">
+      <option value="">— Kogu H2 —</option>
+    </select>
+  </div>
+
+  <label>Vali link</label>
+  <select id="orgLink">
+    <option value="">— Vali link —</option>
+  </select>
+
+  <hr>
+
+  <h3>Uus asukoht</h3>
+
+  <label>H1</label>
+  <select id="orgTargetH1">
+    <option value="">— Vali H1 —</option>
+  </select>
+
+  <div id="orgTargetH2Wrap" style="display:none;">
+    <label>H2</label>
+    <select id="orgTargetH2">
+      <option value="">— Jäta H1 alla —</option>
+    </select>
+  </div>
+
+  <div id="orgTargetH3Wrap" style="display:none;">
+    <label>H3</label>
+    <select id="orgTargetH3">
+      <option value="">— Jäta H2 alla —</option>
+    </select>
+  </div>
+
+  <button type="button" class="act" id="btnMove">
+    Tõsta link
+  </button>
+
+  <div class="msg" id="msgOrganize"></div>
+
+  <hr>
+
+  <h3>Tühja pealkirja kustutamine</h3>
+
+  <p class="hint">
+    Vali pealkiri, et kontrollida, kas selle saab kustutada.
+  </p>
+
+  <button type="button" class="act" id="btnLoadHeadings">
+    Laadi pealkirjad
+  </button>
+
+  <div id="headingResults" class="results"></div>
+
+  <div id="msgHeadingDelete" class="msg"></div>
+
+</div>
+
+<script>
+
+// Algandmed Apps Scriptist. / Initial data from Apps Script.
+
+var __url = <?!= JSON.stringify(initialUrl) ?>;
+var __title = <?!= JSON.stringify(initialTitle) ?>;
+var __initialTab = <?!= JSON.stringify(initialTab) ?>;
+
+var tree = <?!= JSON.stringify(headingTree) ?>;
+
+var __existing = <?!= JSON.stringify(existingLink) ?>;
+
+var NEW = '_new_';
+
+
+// Otsingu lingid hoitakse brauseris, et Docsi ei loetaks iga märksõna korral uuesti.
+// Search links stay in the browser so Docs is not re-read for every keyword.
+
+var searchData = null;
+var searchLoading = false;
+
+
+// Käivitab vormi: tabid, salvestus, otsing, Loe ja Korrasta.
+// Starts the form: tabs, save, search, Read and Organize.
+
+(function () {
+
+  var ctx = document.getElementById('ctx');
+
+  ctx.textContent = __title
+    ? __title + '\n' + __url
+    : (__url || 'Salvestamiseks ava järjehoidja veebilehel.');
+
+  document.getElementById('url').value = __url || '';
+
+
+  // Vahetab tabi ja laadib vajadusel selle andmed.
+  // Switches the tab and loads that tab's data when needed.
+
+  document.querySelectorAll('#tabs button').forEach(function (b) {
+
+    b.onclick = function () {
+
+      document.querySelectorAll('#tabs button')
+        .forEach(function (x) {
+          x.classList.remove('active');
+        });
+
+      document.querySelectorAll('.panel')
+        .forEach(function (p) {
+          p.classList.remove('active');
+        });
+
+      b.classList.add('active');
+
+      document.getElementById(
+        'panel-' + b.getAttribute('data-tab')
+      ).classList.add('active');
+
+      if (b.getAttribute('data-tab') === 'save') {
+        loadSaveTree();
+      }
+
+      // Otsinguandmed laaditakse alles Otsi tabi avamisel.
+      // Search data is loaded only when the Search tab is opened.
+      if (b.getAttribute('data-tab') === 'search') {
+        loadSearchData();
+      }
+
+      if (b.getAttribute('data-tab') === 'organize') {
+        loadOrganizeTab();
+      }
+
+    };
+
+  });
+
+
+  // Kustutab kõik sama URL-i esinemised Docist.
+  // Deletes every occurrence of the same URL from the document.
+  function deleteUrl(url, onSuccess) {
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (onSuccess) onSuccess(res);
+      })
+      .withFailureHandler(function (err) {
+        alert('Viga: ' + (err.message || err));
+      })
+      .deleteAllLinksByUrl(url);
+  }
+
+  // Täidab rippmenüü pealkirjadega; soovi korral lisab „Uus”.
+  // Fills a dropdown with headings and optionally adds “New”.
+  function fillSel(sel, nodes, addNew) {
+
+    var o = sel.options;
+
+    while (o.length > 1) {
+      o.remove(1);
+    }
+
+    (nodes || []).forEach(function (n) {
+
+      var opt = document.createElement('option');
+
+      opt.value = String(n.index);
+      opt.textContent = n.text;
+
+      sel.appendChild(opt);
+
+    });
+
+    if (addNew) {
+
+      var opt = document.createElement('option');
+
+      opt.value = NEW;
+      opt.textContent = '— Uus —';
+
+      sel.appendChild(opt);
+
+    }
+  }
+
+
+  // Leiab pealkirjapuust sõlme indeksi järgi.
+  // Finds a heading-tree node by its document index.
+  function findNode(nodes, idx) {
+
+    var num = parseInt(idx, 10);
+
+    if (isNaN(num)) return null;
+
+    for (var i = 0; i < nodes.length; i++) {
+
+      if (nodes[i].index === num) {
+        return nodes[i];
+      }
+
+    }
+
+    return null;
+  }
+
+
+  // Loeb Salvesta tabi valiku: H1–H3 tee või uue pealkirja.
+  // Reads the Save-tab choice: H1–H3 path or a new heading.
+  function pathToIndices() {
+
+    var a = [];
+
+    var v1 = document.getElementById('h1').value;
+
+    if (!v1) return null;
+
+    if (v1 === NEW) {
+
+      var t = document.getElementById('newHeading').value.trim();
+
+      if (!t) return null;
+
+      return {
+        path: [],
+        newText: t,
+        newLevel: 1
+      };
+    }
+
+    a.push(parseInt(v1, 10));
+
+    var v2 = document.getElementById('h2').value;
+
+    if (v2 === NEW) {
+
+      return {
+        path: a,
+        newText: document.getElementById('newHeading').value.trim(),
+        newLevel: 2
+      };
+    }
+
+    if (v2) {
+
+      a.push(parseInt(v2, 10));
+
+      var v3 = document.getElementById('h3').value;
+
+      if (v3 === NEW) {
+
+        return {
+          path: a,
+          newText: document.getElementById('newHeading').value.trim(),
+          newLevel: 3
+        };
+      }
+
+      if (v3) {
+        a.push(parseInt(v3, 10));
+      }
+    }
+
+    return { path: a };
+  }
+
+
+  var treeLoaded = false;
+  var treeLoading = false;
+
+  // Laeb H1–H3 puu ja kontrollib, kas URL on juba Docis.
+  // Loads the H1–H3 tree and checks whether the URL is already in the document.
+  function loadSaveTree() {
+
+    if (treeLoaded || treeLoading) return;
+
+    treeLoading = true;
+
+    var msg = document.getElementById('msgSave');
+
+    msg.textContent = 'Laen pealkirju...';
+    msg.className = 'msg';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+
+        treeLoading = false;
+        treeLoaded = true;
+
+        tree = res.tree || [];
+
+        __existing = res.existing || {
+          found: false,
+          location: ''
+        };
+
+        fillSel(
+          document.getElementById('h1'),
+          tree,
+          true
+        );
+
+        if (__existing.found) {
+
+          msg.textContent =
+            'Link on juba olemas!' +
+            (__existing.location
+              ? ' (' + __existing.location + ')'
+              : '');
+
+          msg.className = 'msg warn';
+
+          document.getElementById('btnSave').disabled = true;
+
+        } else {
+
+          document.getElementById('btnSave').disabled = !__url;
+
+          msg.textContent = tree.length
+            ? ''
+            : 'Dokis pole H1 pealkirju – vali Uus.';
+
+          msg.className = tree.length
+            ? 'msg'
+            : 'msg warn';
+        }
+
+      })
+      .withFailureHandler(function(err) {
+
+        treeLoading = false;
+
+        msg.textContent =
+          'Laadimise viga: ' + (err.message || err);
+
+        msg.className = 'msg err';
+
+      })
+      .getLingidFormTree(__url);
+  }
+
+  var msgSave = document.getElementById('msgSave');
+  var btnSave = document.getElementById('btnSave');
+
+  btnSave.disabled = !__url;
+
+
+  // H1 valik näitab H2 nimekirja või uue H1 välja.
+  // H1 choice shows the H2 list or the new-H1 field.
+  document.getElementById('h1').onchange = function () {
+
+    var v = this.value;
+
+    var w2 = document.getElementById('wrapH2');
+    var w3 = document.getElementById('wrapH3');
+    var nw = document.getElementById('newWrap');
+
+    w2.style.display = 'none';
+    w3.style.display = 'none';
+    nw.style.display = 'none';
+
+    document.getElementById('h2').innerHTML =
+      '<option value="">— vali —</option>';
+
+    document.getElementById('h3').innerHTML =
+      '<option value="">— vali —</option>';
+
+    if (v === NEW) {
+
+      nw.style.display = 'block';
+
+      document.getElementById('newLabel').textContent =
+        'Uue H1 nimi';
+
+      return;
+    }
+
+    if (!v) return;
+
+    var node = findNode(tree, v);
+
+    if (node) {
+
+      w2.style.display = 'block';
+
+      fillSel(
+        document.getElementById('h2'),
+        node.children || [],
+        true
+      );
+    }
+  };
+
+
+  // H2 valik näitab H3 nimekirja või uue H2 välja.
+  // H2 choice shows the H3 list or the new-H2 field.
+  document.getElementById('h2').onchange = function () {
+
+    var v = this.value;
+
+    var w3 = document.getElementById('wrapH3');
+    var nw = document.getElementById('newWrap');
+
+    w3.style.display = 'none';
+    nw.style.display = 'none';
+
+    document.getElementById('h3').innerHTML =
+      '<option value="">— vali —</option>';
+
+    if (v === NEW) {
+
+      nw.style.display = 'block';
+
+      document.getElementById('newLabel').textContent =
+        'Uue H2 nimi';
+
+      return;
+    }
+
+    if (!v) return;
+
+    var node = findNode(
+      tree,
+      document.getElementById('h1').value
+    );
+
+    if (!node) return;
+
+    var n2 = findNode(node.children || [], v);
+
+    if (n2) {
+
+      w3.style.display = 'block';
+
+      fillSel(
+        document.getElementById('h3'),
+        n2.children || [],
+        true
+      );
+    }
+  };
+
+
+  // H3 valik näitab vajadusel uue H3 nime välja.
+  // H3 choice shows the new-H3 name field when needed.
+  document.getElementById('h3').onchange = function () {
+
+    var v = this.value;
+
+    var nw = document.getElementById('newWrap');
+
+    nw.style.display = 'none';
+
+    if (v === NEW) {
+
+      nw.style.display = 'block';
+
+      document.getElementById('newLabel').textContent =
+        'Uue H3 nimi';
+    }
+  };
+
+
+  // Salvestab praeguse lehe lingi valitud pealkirja alla.
+  // Saves the current page URL under the selected heading.
+  btnSave.onclick = function () {
+
+    var url = document.getElementById('url').value.trim();
+
+    if (!url) {
+
+      msgSave.textContent = 'URL puudub.';
+      msgSave.className = 'msg err';
+
+      return;
+    }
+
+    if (__existing && __existing.found) {
+
+      msgSave.textContent = 'Link on juba olemas!';
+      msgSave.className = 'msg warn';
+
+      return;
+    }
+
+    var data = pathToIndices();
+
+    if (!data) {
+
+      msgSave.textContent = 'Vali H1 või lisa uus pealkiri.';
+      msgSave.className = 'msg err';
+
+      return;
+    }
+
+    if (data.newText !== undefined && !data.newText) {
+
+      msgSave.textContent = 'Sisesta uue pealkirja nimi.';
+      msgSave.className = 'msg err';
+
+      return;
+    }
+
+    btnSave.disabled = true;
+
+    msgSave.textContent = 'Salvestan...';
+    msgSave.className = 'msg';
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+
+        if (res && res.already) {
+
+          msgSave.textContent =
+            'Link on juba olemas!' +
+            (res.location ? ' (' + res.location + ')' : '');
+
+          msgSave.className = 'msg warn';
+
+          __existing = {
+            found: true,
+            location: res.location || ''
+          };
+
+          return;
+        }
+
+        msgSave.textContent = 'Link salvestatud.';
+        msgSave.className = 'msg ok';
+
+        __existing = { found: true };
+
+        // Salvestus nihutab pealkirjaindekseid; järgmine laadimine võtab värske puu.
+        // Saving shifts heading indexes; the next load fetches a fresh tree.
+        treeLoaded = false;
+
+        // Järgmine otsing laadib värsked andmed. / Next search reloads fresh data.
+        searchData = null;
+
+      })
+      .withFailureHandler(function (err) {
+
+        btnSave.disabled = false;
+
+        msgSave.textContent =
+          'Viga: ' + (err.message || err);
+
+        msgSave.className = 'msg err';
+
+      })
+      .addLinkUnderHeading(url, data);
+
+  };
+
+
+  // Laeb H1 „Loe” lingid otsingu jaoks üks kord brauserisse.
+  // Loads H1 “Loe” links into the browser once for searching.
+  function loadSearchData() {
+
+    var msg = document.getElementById('msgSearch');
+
+    if (searchData !== null) return;
+
+    if (searchLoading) return;
+
+    searchLoading = true;
+
+    msg.textContent = 'Laen Loe jaotise linke...';
+    msg.className = 'msg';
+
+    google.script.run
+
+      .withSuccessHandler(function (res) {
+
+        searchLoading = false;
+
+        searchData = Array.isArray(res) ? res : [];
+
+        msg.textContent =
+          searchData.length + ' linki laaditud.';
+
+        msg.className = 'msg ok';
+
+        // Kui kasutaja kirjutas otsingu laadimise ajal. / If the user typed while loading.
+        if (document.getElementById('searchKw').value.trim()) {
+          performSearch();
+        }
+
+      })
+
+      .withFailureHandler(function (err) {
+
+        searchLoading = false;
+
+        msg.textContent =
+          'Viga: ' + (err.message || err);
+
+        msg.className = 'msg err';
+
+      })
+
+      .getSearchLinks(false);
+
+  }
+
+  // Võtab H1 „Loe” alt ühe juhusliku lingi ja lubab selle kustutada.
+  // Picks one random link under H1 “Loe” and allows deleting it.
+  document.getElementById('btnRandom').onclick = function () {
+
+    var btn = this;
+    var msg = document.getElementById('msgRandom');
+    var box = document.getElementById('randomResult');
+
+    box.innerHTML = '';
+
+    btn.disabled = true;
+    msg.textContent = 'Valin juhuslikku linki...';
+    msg.className = 'msg';
+
+    google.script.run
+
+      .withSuccessHandler(function(res) {
+
+        btn.disabled = false;
+
+        if (!res || !res.ok || !res.href) {
+          msg.textContent = 'H1 Loe alt ei leitud linke.';
+          msg.className = 'msg warn';
+          return;
+        }
+
+        var url = res.href;
+
+        try {
+          var parsed = new URL(url);
+
+          if (
+            parsed.protocol !== 'http:' &&
+            parsed.protocol !== 'https:'
+          ) {
+            throw new Error('Vigane URL');
+          }
+
+        } catch(e) {
+          msg.textContent = 'Link ei ole turvaline.';
+          msg.className = 'msg err';
+          return;
+        }
+
+        var div = document.createElement('div');
+        div.className = 'result';
+
+        var a = document.createElement('a');
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = res.label || url;
+
+        div.appendChild(a);
+
+        var del = document.createElement('button');
+        del.className = 'deleteBtn';
+        del.textContent = 'Kustuta';
+
+        del.onclick = function () {
+          deleteUrl(url, function () {
+            document.getElementById('randomResult').innerHTML = '';
+            document.getElementById('msgRandom').textContent =
+              'Link kustutatud. Võta uus juhuslik link.';
+            document.getElementById('msgRandom').className = 'msg ok';
+            searchData = null;
+          });
+        };
+
+        div.appendChild(del);
+        box.appendChild(div);
+
+        msg.textContent = 'Juhuslik link valitud.';
+        msg.className = 'msg ok';
+
+      })
+
+      .withFailureHandler(function(err) {
+
+        btn.disabled = false;
+
+        msg.textContent =
+          'Viga: ' + (err.message || err);
+
+        msg.className = 'msg err';
+
+      })
+
+      .pickRandomLinkUnderH1('Loe');
+
+  };
+
+  // Filtreerib laaditud Loe-linke märksõna järgi ja näitab kuni 3 tulemust.
+  // Filters loaded Loe links by keyword and shows up to 3 results.
+  function performSearch() {
+
+    var kw = document.getElementById('searchKw')
+      .value.trim().toLowerCase();
+
+    var box = document.getElementById('searchResults');
+    var msg = document.getElementById('msgSearch');
+
+    box.innerHTML = '';
+
+    if (!kw) {
+
+      msg.textContent = 'Sisesta märksõna.';
+      msg.className = 'msg err';
+
+      return;
+    }
+
+    if (searchData === null) {
+
+      loadSearchData();
+
+      return;
+    }
+
+    var matches = searchData.filter(function(item) {
+
+      if (!item.url) return false;
+
+      var url = item.url.toLowerCase();
+
+      if (kw === 'twitter') {
+        return url.indexOf('twitter.com') !== -1 ||
+               url.indexOf('x.com') !== -1;
+      }
+
+      if (kw === 'x') {
+        try {
+          return new URL(url).hostname.replace(/^www\./, '') === 'x.com';
+        } catch(e) {
+          return false;
+        }
+      }
+
+      return url.indexOf(kw) !== -1;
+
+    }).slice(0, 3);
+
+
+    if (!matches.length) {
+
+      msg.textContent = 'Vasteid ei leitud.';
+      msg.className = 'msg warn';
+
+      return;
+    }
+
+
+    matches.forEach(function (item) {
+
+      var url = item.url;
+
+      // Näitab ainult http(s) linke. / Shows only http(s) links.
+      try {
+
+        var parsed = new URL(url);
+
+        if (
+          parsed.protocol !== 'http:' &&
+          parsed.protocol !== 'https:'
+        ) {
+          return;
+        }
+
+      } catch (e) {
+        return;
+      }
+
+      var div = document.createElement('div');
+
+      div.className = 'result';
+
+      var a = document.createElement('a');
+
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = url;
+
+      div.appendChild(a);
+
+      var del = document.createElement('button');
+      del.className = 'deleteBtn';
+      del.textContent = 'Kustuta';
+
+      del.onclick = function () {
+        deleteUrl(url, function () {
+          searchData = (searchData || []).filter(function (x) {
+            return x.url !== url;
+          });
+          performSearch();
+          msg.textContent = 'Link kustutatud.';
+          msg.className = 'msg ok';
+        });
+      };
+
+      div.appendChild(del);
+
+      box.appendChild(div);
+
+    });
+
+
+    var shown = box.children.length;
+
+    msg.textContent = shown
+      ? shown + ' vastet.'
+      : 'Sobivaid linke ei leitud.';
+
+    msg.className = shown ? 'msg ok' : 'msg warn';
+
+  }
+
+
+  // Otsi nupp käivitab märksõnaotsingu.
+  // The Search button starts the keyword search.
+  document.getElementById('btnSearch').onclick =
+    performSearch;
+
+
+  // Enter käivitab otsingu. / Enter starts the search.
+
+  document.getElementById('searchKw').addEventListener(
+    'keydown',
+    function (e) {
+
+      if (e.key === 'Enter') {
+        performSearch();
+      }
+
+    }
+  );
+
+
+  // Avab URLi järgi Loe/Otsi tabi; muidu Salvesta ja laeb pealkirjad.
+  // Opens the Read/Search tab from the URL; otherwise Save and loads headings.
+  var startTab = (__initialTab || 'save').toString();
+
+  if (startTab === 'read' || startTab === 'search') {
+
+    var tabBtn = document.querySelector(
+      '#tabs button[data-tab="' + startTab + '"]'
+    );
+
+    if (tabBtn) {
+      tabBtn.click();
+    }
+
+  } else {
+    loadSaveTree();
+  }
+  
+  var orgLinks = [];
+  var orgLoading = false;
+  var orgTreeLoading = false;
+
+  // Täidab Korrasta tabi rippmenüü pealkirjadega.
+  // Fills an Organize-tab dropdown with headings.
+  function orgFillSelect(id, nodes, placeholder) {
+    var sel = document.getElementById(id);
+    sel.innerHTML = '';
+
+    var first = document.createElement('option');
+    first.value = '';
+    first.textContent = placeholder;
+    sel.appendChild(first);
+
+    (nodes || []).forEach(function(n) {
+      var opt = document.createElement('option');
+      opt.value = String(n.index);
+      opt.textContent = n.text;
+      sel.appendChild(opt);
+    });
+  }
+
+  // Laeb pealkirjapuu Korrasta tabi lähte- ja sihtvalikutesse.
+  // Loads the heading tree into the Organize source and target lists.
+  function orgLoadTree(force) {
+    if (orgTreeLoading) return;
+
+    if (treeLoaded && !force) {
+      orgFillSelect('orgSourceH1', tree, '— Vali H1 —');
+      orgFillSelect('orgTargetH1', tree, '— Vali H1 —');
+      return;
+    }
+
+    orgTreeLoading = true;
+
+    document.getElementById('msgOrganize').textContent =
+      'Laen pealkirju...';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        orgTreeLoading = false;
+        treeLoaded = true;
+        tree = (res && res.tree) || [];
+
+        orgFillSelect('orgSourceH1', tree, '— Vali H1 —');
+        orgFillSelect('orgTargetH1', tree, '— Vali H1 —');
+
+        document.getElementById('msgOrganize').textContent =
+          tree.length ? 'Vali lähtekoht.' : 'Dokis pole H1 pealkirju.';
+      })
+      .withFailureHandler(function(err) {
+        orgTreeLoading = false;
+        document.getElementById('msgOrganize').textContent =
+          'Viga: ' + (err.message || err);
+      })
+      .getLingidFormTree('');
+  }
+
+  // Tagastab kõige täpsema valitud lähtepealkirja indeksi.
+  // Returns the most specific selected source-heading index.
+  function orgGetSourceIndex() {
+    var h1 = document.getElementById('orgSourceH1').value;
+    var h2 = document.getElementById('orgSourceH2').value;
+    var h3 = document.getElementById('orgSourceH3').value;
+
+    return h3 || h2 || h1;
+  }
+
+  // Kogub uue asukoha H1–H3 tee massiiviks.
+  // Collects the new location as an H1–H3 path array.
+  function orgGetTargetPath() {
+    var h1 = document.getElementById('orgTargetH1').value;
+    var h2 = document.getElementById('orgTargetH2').value;
+    var h3 = document.getElementById('orgTargetH3').value;
+
+    if (!h1) return [];
+
+    var path = [Number(h1)];
+
+    if (h2) path.push(Number(h2));
+    if (h3) path.push(Number(h3));
+
+    return path;
+  }
+
+  // Laeb valitud lähtepealkirja all olevad URL-lingid.
+  // Loads the URL links under the selected source heading.
+  function orgLoadLinks() {
+    var index = orgGetSourceIndex();
+    var sel = document.getElementById('orgLink');
+    var msg = document.getElementById('msgOrganize');
+
+    orgLinks = [];
+
+    sel.innerHTML = '<option value="">— Laen linke —</option>';
+
+    if (!index) return;
+
+    if (orgLoading) return;
+
+    orgLoading = true;
+    msg.textContent = 'Laen valitud pealkirja linke...';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        orgLoading = false;
+        orgLinks = res || [];
+
+        sel.innerHTML = '';
+
+        var first = document.createElement('option');
+        first.value = '';
+        first.textContent = '— Vali link —';
+        sel.appendChild(first);
+
+        orgLinks.forEach(function(item, i) {
+          var opt = document.createElement('option');
+          opt.value = String(i);
+          opt.textContent = item.label;
+          sel.appendChild(opt);
+        });
+
+        msg.textContent = orgLinks.length
+          ? orgLinks.length + ' linki leitud.'
+          : 'Selle pealkirja alt linke ei leitud.';
+      })
+      .withFailureHandler(function(err) {
+        orgLoading = false;
+        msg.textContent = 'Viga: ' + (err.message || err);
+      })
+      .getMoveLinksForHeading(index);
+  }
+
+  // Lähte-H1 valik uuendab H2/H3 ja linginimekirja.
+  // Source H1 choice refreshes H2/H3 and the link list.
+  document.getElementById('orgSourceH1').onchange = function() {
+    var node = findNode(tree, this.value);
+
+    document.getElementById('orgSourceH2Wrap').style.display =
+      node && node.children && node.children.length ? 'block' : 'none';
+
+    document.getElementById('orgSourceH3Wrap').style.display = 'none';
+
+    orgFillSelect(
+      'orgSourceH2',
+      node ? node.children : [],
+      '— Kogu H1 —'
+    );
+
+    orgFillSelect('orgSourceH3', [], '— Kogu H2 —');
+
+    orgLoadLinks();
+  };
+
+  // Lähte-H2 valik uuendab H3 ja linginimekirja.
+  // Source H2 choice refreshes H3 and the link list.
+  document.getElementById('orgSourceH2').onchange = function() {
+    var h1 = findNode(
+      tree,
+      document.getElementById('orgSourceH1').value
+    );
+
+    var node = h1
+      ? findNode(h1.children || [], this.value)
+      : null;
+
+    document.getElementById('orgSourceH3Wrap').style.display =
+      node && node.children && node.children.length ? 'block' : 'none';
+
+    orgFillSelect(
+      'orgSourceH3',
+      node ? node.children : [],
+      '— Kogu H2 —'
+    );
+
+    orgLoadLinks();
+  };
+
+  // Lähte-H3 valik laadib selle pealkirja lingid.
+  // Source H3 choice loads the links under that heading.
+  document.getElementById('orgSourceH3').onchange = orgLoadLinks;
+
+  // Siht-H1 valik näitab selle H2-sid.
+  // Target H1 choice shows its H2 headings.
+  document.getElementById('orgTargetH1').onchange = function() {
+    var node = findNode(tree, this.value);
+
+    document.getElementById('orgTargetH2Wrap').style.display =
+      node && node.children && node.children.length ? 'block' : 'none';
+
+    document.getElementById('orgTargetH3Wrap').style.display = 'none';
+
+    orgFillSelect(
+      'orgTargetH2',
+      node ? node.children : [],
+      '— Jäta H1 alla —'
+    );
+
+    orgFillSelect('orgTargetH3', [], '— Jäta H2 alla —');
+  };
+
+  // Siht-H2 valik näitab selle H3-sid.
+  // Target H2 choice shows its H3 headings.
+  document.getElementById('orgTargetH2').onchange = function() {
+    var h1 = findNode(
+      tree,
+      document.getElementById('orgTargetH1').value
+    );
+
+    var node = h1
+      ? findNode(h1.children || [], this.value)
+      : null;
+
+    document.getElementById('orgTargetH3Wrap').style.display =
+      node && node.children && node.children.length ? 'block' : 'none';
+
+    orgFillSelect(
+      'orgTargetH3',
+      node ? node.children : [],
+      '— Jäta H2 alla —'
+    );
+  };
+
+  document.getElementById('orgTargetH3').onchange = function() {};
+
+  // Liigutab valitud lingi uue pealkirja alla.
+  // Moves the selected link under the new heading.
+  document.getElementById('btnMove').onclick = function() {
+    var btn = this;
+    var msg = document.getElementById('msgOrganize');
+
+    var selected = document.getElementById('orgLink').value;
+    var target = orgGetTargetPath();
+
+    if (selected === '') {
+      msg.textContent = 'Vali link, mida soovid liigutada.';
+      msg.className = 'msg err';
+      return;
+    }
+
+    if (!target.length) {
+      msg.textContent = 'Vali uus H1 asukoht.';
+      msg.className = 'msg err';
+      return;
+    }
+
+    var item = orgLinks[Number(selected)];
+    var sourceIndex = item.index;
+
+    var targetLabel =
+      document.getElementById('orgTargetH1').selectedOptions[0].textContent;
+
+    if (!confirm(
+      'Kas soovid selle lingi liigutada?\n\n' +
+      item.url + '\n\n' +
+      'Uus H1: ' + targetLabel
+    )) return;
+
+    btn.disabled = true;
+    msg.textContent = 'Liigutan linki...';
+    msg.className = 'msg';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false;
+
+        if (!res || !res.ok) {
+          msg.textContent = 'Liigutamine ebaõnnestus.';
+          msg.className = 'msg err';
+          return;
+        }
+
+        msg.textContent = 'Link edukalt liigutatud!';
+        msg.className = 'msg ok';
+
+        treeLoaded = false;
+        orgLinks = [];
+        searchData = null;
+
+        orgLoadTree(true);
+
+        document.getElementById('orgLink').innerHTML =
+          '<option value="">— Vali link —</option>';
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false;
+        msg.textContent = 'Viga: ' + (err.message || err);
+        msg.className = 'msg err';
+      })
+      .moveSavedLink(sourceIndex, item.url, target);
+  };
+
+  // Avades Korrasta tabi, täidab pealkirjavalikud.
+  // When the Organize tab opens, fills the heading dropdowns.
+  function loadOrganizeTab() {
+    orgLoadTree(false);
+  }
+
+
+  document.getElementById('btnLoadHeadings').onclick =
+    loadHeadingsForDelete;
+
+  // Laeb pealkirjad, mida saab tühjana kustutada.
+  // Loads headings that can be deleted if they are empty.
+  function loadHeadingsForDelete() {
+
+    var box = document.getElementById('headingResults');
+    var msg = document.getElementById('msgHeadingDelete');
+
+    box.innerHTML = '';
+
+    if (treeLoaded && tree && tree.length) {
+      showHeadingDeleteOptions(tree, box, 1);
+      msg.textContent = 'Vali kustutatav tühi pealkiri.';
+      msg.className = 'msg';
+      return;
+    }
+
+    msg.textContent = 'Laen pealkirju...';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+
+        tree = res.tree || [];
+        treeLoaded = true;
+
+        showHeadingDeleteOptions(tree, box, 1);
+
+        msg.textContent = 'Vali kustutatav tühi pealkiri.';
+        msg.className = 'msg';
+
+      })
+      .withFailureHandler(function(err) {
+
+        msg.textContent = 'Viga: ' + (err.message || err);
+        msg.className = 'msg err';
+
+      })
+      .getLingidFormTree('');
+  }
+
+
+  // Näitab H1–H3 pealkirjad koos „Kontrolli / kustuta” nupuga.
+  // Shows H1–H3 headings with a “Check / delete” button.
+  function showHeadingDeleteOptions(nodes, box, level) {
+
+    (nodes || []).forEach(function(node) {
+
+      var div = document.createElement('div');
+      div.className = 'result';
+
+      var title = document.createElement('strong');
+
+      title.textContent =
+        'H' + level + ': ' + node.text;
+
+      div.appendChild(title);
+
+      var btn = document.createElement('button');
+
+      btn.className = 'headingDelete';
+      btn.textContent = 'Kontrolli / kustuta';
+
+      btn.onclick = function() {
+
+        google.script.run
+          .withSuccessHandler(function(info) {
+
+            if (info.hasContent) {
+
+              alert(
+                'Pealkirja "' + info.title +
+                '" all on veel sisu.\n\n' +
+                'Seda ei saa kustutada.'
+              );
+
+              return;
+            }
+
+            if (!confirm(
+              'Kas kustutan tühja pealkirja?\n\n' +
+              info.title
+            )) return;
+
+            google.script.run
+              .withSuccessHandler(function() {
+                treeLoaded = false;
+                loadHeadingsForDelete();
+                orgLoadTree(true);
+              })
+              .withFailureHandler(function(err) {
+                alert('Viga: ' + (err.message || err));
+              })
+              .deleteEmptyHeading(info.index);
+
+          })
+          .withFailureHandler(function(err) {
+            alert('Viga: ' + (err.message || err));
+          })
+          .getHeadingDeleteInfo(node.index);
+
+      };
+
+      div.appendChild(btn);
+      box.appendChild(div);
+
+      if (node.children && node.children.length) {
+        showHeadingDeleteOptions(node.children, box, level + 1);
+      }
+
+    });
+  }
+
+
+})();
+
+</script>
+
+</body>
+</html>
