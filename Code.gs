@@ -1,8 +1,10 @@
 /**
  * Lingid – salvesta link, otsi ja juhuslik Loe (LinksHub.html Apps Scriptis).
+ * Lingid – save a link, search, and pick a random Read link (LinksHub.html in Apps Script).
  */
 var DOC_IDS = {
-  'lingid': '1Gvm-Z0rT2G020A_Tnn5dU90ogG_85hcNauciT6IKDIU'
+  // Asenda Apps Scriptis oma Lingid-doki ID-ga (repo mall: YOUR_LINGID_DOC_ID). Ära committi päris ID-d.
+  'lingid': 'YOUR_LINGID_DOC_ID'
 };
 var RANDOM_H1 = 'Loe';
 var TREE_CACHE_PREFIX = 'saveLinksTree_v3_';
@@ -10,6 +12,8 @@ var INDEX_CACHE_PREFIX = 'saveLinksIndex_v3_';
 var CACHE_TTL_SEC = 21600;
 var CACHE_MAX_CHARS = 90000;
 
+// Avab LinksHub vormi; URL, pealkiri ja tab tulevad järjehoidjast või otseteest.
+// Opens the LinksHub form; URL, title and tab come from the bookmarklet or shortcut.
 function doGet(e) {
   e = e || {};
   var params = e.parameter || {};
@@ -27,6 +31,8 @@ function doGet(e) {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
+// Escape'ib teksti, et seda saaks turvaliselt JavaScripti stringi panna.
+// Escapes text so it can be placed safely inside a JavaScript string.
 function escapeForScript(s) {
   return (s || '')
     .replace(/\\/g, '\\\\')
@@ -35,14 +41,18 @@ function escapeForScript(s) {
     .replace(/\n/g, '\\n');
 }
 
+// Cache'i võti pealkirjapuu jaoks. / Cache key for the heading tree.
 function cacheKeyTree_() {
   return TREE_CACHE_PREFIX + (DOC_IDS.lingid || '');
 }
 
+// Cache'i võti URL-ide indeksi jaoks. / Cache key for the URL index.
 function cacheKeyIndex_() {
   return INDEX_CACHE_PREFIX + (DOC_IDS.lingid || '');
 }
 
+// Loeb JSON-objekti cache'ist; puudumisel või vea korral tagastab null.
+// Reads a JSON object from cache; returns null if missing or on error.
 function getCachedJson_(key) {
   try {
     var raw = CacheService.getScriptCache().get(key);
@@ -53,6 +63,8 @@ function getCachedJson_(key) {
   }
 }
 
+// Salvestab JSON-objekti cache'i, kui see mahub limiidi sisse.
+// Stores a JSON object in cache if it fits within the size limit.
 function cacheJson_(key, obj) {
   try {
     var json = JSON.stringify(obj);
@@ -62,6 +74,8 @@ function cacheJson_(key, obj) {
   } catch (e) {}
 }
 
+// Tühjendab pealkirjapuu ja URL-indeksi cache'i pärast Docsi muudatust.
+// Clears the heading-tree and URL-index cache after a document change.
 function invalidateLingidCaches_() {
   try {
     var cache = CacheService.getScriptCache();
@@ -70,6 +84,8 @@ function invalidateLingidCaches_() {
   } catch (e) {}
 }
 
+// Tagastab lõigu pealkirjataseme (1–6) või -1, kui see pole pealkiri.
+// Returns the paragraph heading level (1–6), or -1 if it is not a heading.
 function getHeadingLevel(p) {
   if (!p || p.getType() !== DocumentApp.ElementType.PARAGRAPH) return -1;
   var h = p.asParagraph().getHeading();
@@ -86,7 +102,8 @@ function getHeadingLevel(p) {
   return map[h] !== undefined ? map[h] : -1;
 }
 
-/** DocumentApp.Body-l pole getChildren(); loe lapsed üks kord massiivi. */
+// Loeb Docsi body lapsed üks kord massiivi (Body'l pole getChildren()).
+// Reads document body children once into an array (Body has no getChildren()).
 function getBodyChildren_(body) {
   var n = body.getNumChildren();
   var children = [];
@@ -96,6 +113,8 @@ function getBodyChildren_(body) {
   return children;
 }
 
+// Leiab pealkirja jaotise viimase lapse indeksi laste massiivist.
+// Finds the last child index of a heading section from the children array.
 function getEndIndexFromChildren_(children, headingIndex) {
   var n = children.length;
   if (headingIndex < 0 || headingIndex >= n) return headingIndex;
@@ -114,10 +133,14 @@ function getEndIndexFromChildren_(children, headingIndex) {
   return endIdx;
 }
 
+// Leiab pealkirja jaotise lõpu, lugedes enne body lapsed.
+// Finds the end of a heading section after reading the body children.
 function getEndIndexForHeading(body, headingIndex) {
   return getEndIndexFromChildren_(getBodyChildren_(body), headingIndex);
 }
 
+// Ehitab H1–H3 puu laste massiivist.
+// Builds the H1–H3 tree from the children array.
 function buildHeadingTreeFromChildren_(children, startIdx, maxIdx, level) {
   var result = [];
   var n = children.length;
@@ -147,29 +170,36 @@ function buildHeadingTreeFromChildren_(children, startIdx, maxIdx, level) {
   return result;
 }
 
+// Ehitab H1–H3 puu body'st. / Builds the H1–H3 tree from the document body.
 function buildHeadingTree(body, startIdx, maxIdx, level) {
   return buildHeadingTreeFromChildren_(getBodyChildren_(body), startIdx, maxIdx, level);
 }
 
+// Puhastab sisendi ja võtab sealt esimese http(s) URL-i.
+// Cleans the input and extracts the first http(s) URL.
 function trimUrlInput_(url) {
   var u = (url || '').toString().replace(/\s+/g, ' ').trim();
   var m = u.match(/https?:\/\/\S+/i);
   return m ? m[0].replace(/[.,;:!?)]+$/, '') : u;
 }
 
+// Kontrollib, kas URL on salvestamiseks sobiv http(s) link.
+// Checks whether the URL is a valid http(s) link for saving.
 function isValidHttpUrlForSave(url) {
   var u = trimUrlInput_(url);
   return /^https?:\/\/[^\s<>"']+$/i.test(u);
 }
 
-/** Lõik on üks http(s) URL ilma muu tekstita. */
+// Kontrollib, kas lõik on üks http(s) URL ilma muu tekstita.
+// Checks whether a paragraph is a single http(s) URL with no other text.
 function isPlainSingleUrl(s) {
   s = (s || '').toString().trim();
 
   return /^https?:\/\/[^\s<>"']+$/i.test(s);
 }
 
-/** Võrdluseks duplikaadil; salvestamisel piisab isValidHttpUrlForSave. */
+// Normaliseerib URL-i duplikaadivõrdluseks (www, lõpukaldkriips).
+// Normalizes a URL for duplicate comparison (www, trailing slash).
 function normalizeLinkUrl(url) {
   var u = trimUrlInput_(url);
   if (!u || !/^https?:\/\//i.test(u)) return '';
@@ -185,6 +215,8 @@ function normalizeLinkUrl(url) {
   return u.replace(/\/+$/, '');
 }
 
+// Võrdleb kandidaat-URL-i normaliseeritud siht-URL-iga.
+// Compares a candidate URL with the normalized target URL.
 function urlsMatchNorm_(candidate, norm) {
   if (!candidate || !norm) return false;
   var nu = normalizeLinkUrl(candidate);
@@ -192,6 +224,8 @@ function urlsMatchNorm_(candidate, norm) {
   return trimUrlInput_(candidate) === trimUrlInput_(norm);
 }
 
+// Tagastab lõigu või loendi elemendi tekstikonteinerina.
+// Returns a paragraph or list item as a text container.
 function blockAsTextContainer_(el) {
   if (!el) return null;
   var type = el.getType();
@@ -200,6 +234,8 @@ function blockAsTextContainer_(el) {
   return null;
 }
 
+// Kontrollib, kas element sisaldab otsitavat URL-i.
+// Checks whether an element contains the target URL.
 function elementContainsUrl(el, norm) {
   if (!el || !norm) return false;
   var block = blockAsTextContainer_(el) || el;
@@ -235,6 +271,8 @@ function elementContainsUrl(el, norm) {
   return false;
 }
 
+// Kogub lõigust URL-id; lihtsa URL-rea puhul ilma tähemärgi-tsüklita.
+// Collects URLs from a block; skips the character loop for a simple URL line.
 function collectUrlsFromBlockFast_(block) {
   var out = [];
   if (!block) return out;
@@ -275,6 +313,8 @@ function collectUrlsFromBlockFast_(block) {
   return out;
 }
 
+// Ühendab H1 › H2 › H3 asukohatekstiks.
+// Joins H1 › H2 › H3 into a location string.
 function headingPath_(h1, h2, h3) {
   var parts = [];
   if (h1) parts.push(h1);
@@ -283,6 +323,8 @@ function headingPath_(h1, h2, h3) {
   return parts.join(' › ');
 }
 
+// Otsib URL-i laste massiivist ja tagastab asukoha, kui see on olemas.
+// Searches the children array for a URL and returns its location if found.
 function findLinkInChildren_(children, url) {
   var norm = normalizeLinkUrl(url);
   if (!norm || !children) return null;
@@ -305,10 +347,13 @@ function findLinkInChildren_(children, url) {
   return null;
 }
 
+// Otsib URL-i kogu Docsi body'st. / Searches the whole document body for a URL.
 function findLinkInBody(body, url) {
   return findLinkInChildren_(getBodyChildren_(body), url);
 }
 
+// Ehitab normaliseeritud URL-ide indeksi koos asukohaga.
+// Builds an index of normalized URLs with their locations.
 function buildUrlIndexFromChildren_(children) {
   var urls = {};
   var h1 = '', h2 = '', h3 = '';
@@ -333,6 +378,8 @@ function buildUrlIndexFromChildren_(children) {
   return { urls: urls };
 }
 
+// Otsib URL-i cache'itud indeksist; null, kui indeksit pole.
+// Looks up a URL in the cached index; null if the index is missing.
 function lookupCachedUrl_(url) {
   var idx = getCachedJson_(cacheKeyIndex_());
   if (!idx || !idx.urls) return null;
@@ -344,12 +391,15 @@ function lookupCachedUrl_(url) {
   return { found: false, location: '' };
 }
 
+// Avab Lingid-doki ja loeb body lapsed. / Opens the Lingid doc and reads body children.
 function openLingidDoc_() {
   var doc = DocumentApp.openById(DOC_IDS.lingid);
   var body = doc.getBody();
   return { doc: doc, body: body, children: getBodyChildren_(body) };
 }
 
+// Tagastab pealkirjapuu cache'ist või ehitab selle Docist ja cache'ib.
+// Returns the heading tree from cache, or builds it from the doc and caches it.
 function loadHeadingTreeCached_() {
   var cached = getCachedJson_(cacheKeyTree_());
   if (cached && cached.length) return cached;
@@ -365,6 +415,8 @@ function loadHeadingTreeCached_() {
   return tree;
 }
 
+// Kontrollib, kas URL on juba Docis; eelistab cache'i, muidu loeb Docsi.
+// Checks whether the URL is already in the doc; prefers cache, otherwise reads Docs.
 function findExistingLink_(url) {
   if (!url) return null;
   var cached = lookupCachedUrl_(url);
@@ -389,6 +441,8 @@ function findExistingLink_(url) {
   return findLinkInChildren_(snap.children, url);
 }
 
+// Tagastab LinksHub HTML-i ilma Docsi esmasel laadimisel avamata.
+// Returns LinksHub HTML without opening the Google Doc on first load.
 function getSaveLinksFormHtml(url, title) {
 
   var template = HtmlService.createTemplateFromFile(
@@ -399,7 +453,7 @@ function getSaveLinksFormHtml(url, title) {
   template.initialTitle = title || '';
   template.initialTab = '';
 
-  // Ära ava Google Docsi rakenduse esmasel laadimisel.
+  // Docsi ei avata vormi esmasel laadimisel. / The doc is not opened on first form load.
   template.headingTree = [];
   template.existingLink = {
     found: false,
@@ -410,10 +464,8 @@ function getSaveLinksFormHtml(url, title) {
 }
 
 
-/**
- * Laadib H1-H2-H3 struktuuri alles siis,
- * kui kasutaja avab Salvesta tabi.
- */
+// Laadib H1–H3 puu ja kontrollib, kas URL on juba olemas.
+// Loads the H1–H3 tree and checks whether the URL already exists.
 function getLingidFormTree(url) {
 
   var tree = loadHeadingTreeCached_();
@@ -437,6 +489,8 @@ function getLingidFormTree(url) {
   };
 }
 
+// Lisab lingi valitud pealkirja alla; duplikaati uuesti ei salvesta.
+// Adds a link under the selected heading; does not save a duplicate again.
 function addLinkUnderHeading(url, data) {
   var docId = DOC_IDS.lingid;
   if (!docId) throw new Error('Lingid doc puudub.');
@@ -487,10 +541,14 @@ function addLinkUnderHeading(url, data) {
   return { ok: true };
 }
 
+// Võrdleb H1 nime soovitud nimega, suur- ja väiketähti arvestamata.
+// Compares an H1 name with the wanted name, ignoring case.
 function h1NameMatches_(ctxH1, want) {
   return (ctxH1 || '').trim().toLowerCase() === (want || RANDOM_H1).trim().toLowerCase();
 }
 
+// Kogub lõigu lingid, kui praegune H1 on soovitud jaotis.
+// Collects links from a block when the current H1 is the wanted section.
 function collectLinksFromParagraph_(block, ctx, h1Want, out) {
   if (!h1NameMatches_(ctx.h1, h1Want)) return;
   var urls = collectUrlsFromBlockFast_(block);
@@ -504,6 +562,8 @@ function collectLinksFromParagraph_(block, ctx, h1Want, out) {
   }
 }
 
+// Kogub kõik lingid antud H1 jaotise alt.
+// Collects all links under the given H1 section.
 function getLinksUnderH1_(body, h1Name) {
   var out = [];
   var h1 = '', h2 = '', h3 = '';
@@ -525,7 +585,8 @@ function getLinksUnderH1_(body, h1Name) {
   return out;
 }
 
-/** Otsi tab – kõik H1 „Loe” lingid (brauser filtreerib märksõna järgi). */
+// Tagastab Otsi tabi jaoks kõik H1 „Loe” lingid; brauser filtreerib märksõna.
+// Returns all H1 “Loe” links for the Search tab; the browser filters by keyword.
 function getSearchLinks(forceRefresh) {
   var docId = DOC_IDS.lingid;
   if (!docId) return [];
@@ -542,6 +603,8 @@ function getSearchLinks(forceRefresh) {
   return rows;
 }
 
+// Valib H1 alt ühe juhusliku lingi (vaikimisi „Loe”).
+// Picks one random link under an H1 (defaults to “Loe”).
 function pickRandomLinkUnderH1(h1Name) {
   var docId = DOC_IDS.lingid;
   if (!docId) return { ok: false, empty: true };
@@ -552,11 +615,8 @@ function pickRandomLinkUnderH1(h1Name) {
   return { ok: true, href: pick.href, label: pick.label || pick.href };
 }
 
-/**
- * KORRASTA – lingid valitud pealkirja alt
- */
-
-// Tagastab valitud H1, H2 või H3 all olevad URL-lingid.
+// Tagastab valitud H1, H2 või H3 all olevad eraldi URL-lingid.
+// Returns standalone URL links under the selected H1, H2 or H3.
 function getMoveLinksForHeading(headingIndex) {
   var body = DocumentApp.openById(DOC_IDS.lingid).getBody();
   var children = getBodyChildren_(body);
@@ -595,7 +655,7 @@ function getMoveLinksForHeading(headingIndex) {
     }
 
     // Korrastame ainult eraldi URL-i sisaldavaid lõike.
-    // Nii ei muudeta kogemata tavalist teksti ega mitut linki korraga.
+    // Only standalone URL paragraphs are organized, so normal text is left unchanged.
     if (href && value === href && isValidHttpUrlForSave(href)) {
       results.push({
         index: i,
@@ -609,7 +669,8 @@ function getMoveLinksForHeading(headingIndex) {
 }
 
 
-// Kontrollib, kas sama link esineb mujal dokumendis.
+// Kontrollib, kas sama link esineb mujal dokumendis, jättes ühe indeksi välja.
+// Checks whether the same link exists elsewhere, excluding one index.
 function findDuplicateExceptIndex_(body, url, exceptIndex) {
   var norm = normalizeLinkUrl(url);
   var children = getBodyChildren_(body);
@@ -625,6 +686,8 @@ function findDuplicateExceptIndex_(body, url, exceptIndex) {
 
 
 
+// Liigutab salvestatud lingi uue H1–H3 asukoha alla.
+// Moves a saved link under a new H1–H3 location.
 function moveSavedLink(sourceIndex, url, destinationPath) {
   var doc = DocumentApp.openById(DOC_IDS.lingid);
   var body = doc.getBody();
@@ -649,7 +712,7 @@ function moveSavedLink(sourceIndex, url, destinationPath) {
     throw new Error('Lähtekoht pole enam kehtiv. Laadi uuesti.');
   }
 
-  // Kontrolli lähtekoha linki.
+  // Kontrolli lähtekoha linki. / Check the source link.
   var source = children[sourceIndex];
   var sourceBlock = blockAsTextContainer_(source);
 
@@ -668,7 +731,7 @@ function moveSavedLink(sourceIndex, url, destinationPath) {
     throw new Error('Link on muutunud. Laadi lingid uuesti.');
   }
 
-  // Kontrolli sihtkoha struktuuri.
+  // Kontrolli sihtkoha struktuuri. / Check the destination heading structure.
   var parentEnd = -1;
 
   for (var p = 0; p < destinationPath.length; p++) {
@@ -696,6 +759,7 @@ function moveSavedLink(sourceIndex, url, destinationPath) {
   }
 
   // Kontrolli duplikaate, jättes lähtekoha välja.
+  // Check for duplicates, excluding the source location.
   var normUrl = normalizeLinkUrl(url);
 
   for (var i = 0; i < count; i++) {
@@ -707,18 +771,20 @@ function moveSavedLink(sourceIndex, url, destinationPath) {
   }
 
   // Sihtkoht ei tohi olla lähtekoha enda sees.
+  // The destination must not be inside the source heading itself.
   if (sourceIndex > destinationPath[destinationPath.length - 1] &&
       sourceIndex <= parentEnd) {
     throw new Error('Link on juba valitud sihtkoha all.');
   }
 
-  // Lisa uus link enne vana kustutamist.
+  // Lisa uus link enne vana kustutamist. / Insert the new link before deleting the old one.
   var insertAt = parentEnd + 1;
   var newParagraph = body.insertParagraph(insertAt, url);
 
   newParagraph.editAsText().setLinkUrl(0, url.length - 1, url);
 
   // Kustuta vana link, arvestades indeksite muutumist.
+  // Delete the old link, accounting for index shifts.
   var adjustedSourceIndex = sourceIndex;
 
   if (insertAt <= sourceIndex) {
@@ -736,9 +802,8 @@ function moveSavedLink(sourceIndex, url, destinationPath) {
   };
 }
 
-/**
- * Kustutab dokumendist kõik sama URL-i esinemised.
- */
+// Kustutab dokumendist kõik sama URL-i esinemised.
+// Deletes every occurrence of the same URL from the document.
 function deleteAllLinksByUrl(url) {
   url = trimUrlInput_(url);
 
@@ -753,6 +818,7 @@ function deleteAllLinksByUrl(url) {
   var deleted = 0;
 
   // Tagurpidi läbimine, et indeksid ei nihkuks.
+  // Walk backwards so indexes do not shift.
   for (var i = body.getNumChildren() - 1; i >= 0; i--) {
     var el = body.getChild(i);
     var block = blockAsTextContainer_(el);
@@ -797,6 +863,7 @@ function deleteAllLinksByUrl(url) {
     }
 
     // Kustuta URL-id tekstist ja lingivormingust.
+    // Remove the URLs from the text and link formatting.
     ranges.forEach(function(r) {
       txt.deleteText(r.start, r.end);
       deleted++;
@@ -812,9 +879,8 @@ function deleteAllLinksByUrl(url) {
   };
 }
 
-/**
- * Leiab pealkirja ja kontrollib selle sisu.
- */
+// Leiab pealkirja ja kontrollib, kas selle all on veel sisu.
+// Finds a heading and checks whether it still has content under it.
 function getHeadingDeleteInfo(index) {
   var doc = DocumentApp.openById(DOC_IDS.lingid);
   var body = doc.getBody();
@@ -865,9 +931,8 @@ function getHeadingDeleteInfo(index) {
 }
 
 
-/**
- * Kustutab ainult tühja pealkirja.
- */
+// Kustutab ainult tühja H1, H2 või H3 pealkirja.
+// Deletes only an empty H1, H2 or H3 heading.
 function deleteEmptyHeading(index) {
   var doc = DocumentApp.openById(DOC_IDS.lingid);
   var body = doc.getBody();

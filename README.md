@@ -15,7 +15,7 @@ Estonian step-by-step guide: [OPETUS.md](OPETUS.md).
 - [Updating the code](#updating-the-code)
 - [Performance](#performance)
 - [Troubleshooting](#troubleshooting)
-- [Security](#security)
+- [Security and sensitive IDs](#security-and-sensitive-ids)
 - [Summary](#summary)
 - [Changelog](#changelog)
 
@@ -75,14 +75,14 @@ Add at least one Heading 1, e.g. **Loe**, if you want **Loe** and **Otsi**.
 
 Open the Doc in the browser. The URL looks like  
 `https://docs.google.com/document/d/XXXXXXXXXX/edit`  
-Copy **XXXXXXXXXX** (the Doc ID).
+Copy **XXXXXXXXXX** (the Doc ID). You will put it in **Code.gs** (`DOC_IDS.lingid`) and may store it locally in **`.env`** as `LINGID_DOC_ID` (see `.env.example`).
 
 ### 3. Google Apps Script
 
 - Go to [script.google.com](https://script.google.com).
 - **New project**. Name it e.g. **Lingid**.
 - Replace the default code with the full **Code.gs** from this repo.
-- At the top of **Code.gs**, set `DOC_IDS.lingid` to your Doc ID.
+- At the top of **Code.gs**, replace **`YOUR_LINGID_DOC_ID`** with your Doc ID (the repo template does not contain a real ID).
 
 ### 4. HTML file in Apps Script
 
@@ -103,7 +103,7 @@ If the HTML file is missing or misnamed, the bookmarklet opens a blank page or a
 ### 6. Bookmarklet
 
 - Open **saveLinks-bookmarklet.js**.
-- Replace the URL inside `base='...'` with your web app URL (inside quotes, no extra spaces).
+- Replace **`YOUR_DEPLOY_ID`** with the ID from your web app URL (`.../macros/s/THIS_ID/exec`; you can keep the real value in local `.env` as `LINGID_DEPLOY_ID`).
 - Copy **only** the line that starts with `javascript:(function(){` and ends with `})();`. Do not copy `//` comment lines.
 - In the browser: show the bookmarks bar (`Ctrl + Shift + B`).
 - Right-click the bar → add a bookmark.
@@ -243,12 +243,28 @@ If the first load is still very slow after deploying the new **Code.gs**, a next
 
 ---
 
-## Security
+## Security and sensitive IDs
+
+### What is not a secret, what must still stay locked down
+
+| Value | Where | On GitHub? |
+|-------|-------|------------|
+| **Lingid Doc ID** | `DOC_IDS.lingid` in **Apps Script** | Repo uses placeholder **`YOUR_LINGID_DOC_ID`**; real ID only locally (`.env` → `LINGID_DOC_ID`) or in script.google.com |
+| **Web App deploy ID** | Bookmarklet URL | Repo uses **`YOUR_DEPLOY_ID`**; real value in `.env` (`LINGID_DEPLOY_ID`, gitignored) |
+| **Doc content** | Google Docs | Share **only with you** (or a small group). Avoid “Anyone with the link” for private content. |
+
+The **Doc ID** is the document identifier in the URL. Anyone who knows it can try to open the doc; **sharing settings** decide access, not hiding the ID. A private doc stays private even if the ID is visible somewhere. Still **do not commit your real Doc ID** to a public repo—good habit and safer if sharing ever widens.
+
+The **deploy ID** is part of the web app URL. Knowing the URL lets someone try to open the form; real protection is **Execute as: Me** and **Who has access: Only myself**.
+
+### General
 
 - Page URL and title go from your browser to **your** Google Apps Script and into **your** Lingid Doc.
 - The web app runs as your Google account. Access is controlled by Doc sharing and web app “Who has access”.
 - The bookmarklet runs only when you click it.
 - **Only myself** limits the form to your logged-in account. **Anyone** lets anyone who knows the URL open it.
+
+**Second computer:** do not share `.env` publicly. Sign in to the same Google account, copy the Doc ID from the doc URL and the deploy ID from **Deploy → Manage deployments** (or store both in a password manager).
 
 ---
 
@@ -264,6 +280,8 @@ If the first load is still very slow after deploying the new **Code.gs**, a next
 
 | Date | Changes |
 |------|---------|
+| 2025-12-29 | **Security:** `Code.gs` repo template uses `YOUR_LINGID_DOC_ID`; OPETUS/README explain Doc ID, deploy ID, GitHub, second machine. `.env.example` adds `LINGID_DOC_ID`. |
+| 2025-12-29 | Git: `.gitignore` for `.env`, `build-bookmarklet.ps1`, `.local.js`; bookmarklet template `YOUR_DEPLOY_ID`. |
 | 2025-12-29 | **Fix:** `getBodyChildren_` no longer calls non-existent `body.getChildren()` (Search/Save/Read showed `TypeError`). Children are built with `getNumChildren()` + `getChild(i)` into one array. |
 | 2025-12-29 | English **README.md** added (based on OPETUS.md). Changelog sections added to README and OPETUS. |
 | 2025-12-29 | **Performance:** `Code.gs` — single child-array pass, faster duplicate detection, `CacheService` for heading tree and URL index (~6 h TTL), cache invalidation on save/move/delete; **LinksHub.html** — reuse loaded heading tree on Organize / load headings; **OPETUS.md** — section “Kiirus ja optimeerimine”. |

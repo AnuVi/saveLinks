@@ -13,7 +13,7 @@ Brauserist praeguse lehe lingi salvestamine Google Docsi **Lingid**, sealt otsim
 - [Koodi uuendamine](#koodi-uuendamine)
 - [Kiirus ja optimeerimine](#kiirus-ja-optimeerimine)
 - [Kui midagi ei tööta](#kui-midagi-ei-tööta)
-- [Turvalisus](#turvalisus)
+- [Turvalisus ja tundlikud ID-d](#turvalisus-ja-tundlikud-id-d)
 - [Kokkuvõte](#kokkuvõte)
 - [Muudatuste logi](#muudatuste-logi)
 
@@ -75,14 +75,14 @@ Lisa vähemalt üks Heading 1, näiteks **Loe**, kui tahad Loe ja Otsi tabisid k
 
 Ava Doc brauseris. URL on kujul  
 `https://docs.google.com/document/d/XXXXXXXXXX/edit`  
-Kopeeri **XXXXXXXXXX** (see on Doc ID).
+Kopeeri **XXXXXXXXXX** (see on Doc ID). Hoiad seda hiljem **Code.gs**-is (`DOC_IDS.lingid`) ja võid kirjutada ka kohalikku **`.env`** faili (`LINGID_DOC_ID` – mall `.env.example`).
 
 ### 3. Google Apps Script
 
 - Mine [script.google.com](https://script.google.com).
 - **New project** (Uus projekt). Anna projektile nimi, nt **Lingid**.
 - Kustuta vaikne kood ja kopeeri sinna **kogu** faili **Code.gs** sisu.
-- **Code.gs** alguses asenda `DOC_IDS.lingid` oma Lingid-doki ID-ga.
+- **Code.gs** alguses asenda `YOUR_LINGID_DOC_ID` oma Lingid-doki ID-ga (repo mallis päris ID-d ei ole).
 
 ### 4. HTML-fail Apps Scriptis
 
@@ -103,7 +103,7 @@ Kui HTML-fail puudub või nimi on vale, avaneb järjehoidjast tühi/valge leht v
 ### 6. Järjehoidja
 
 - Ava fail **saveLinks-bookmarklet.js**.
-- Asenda `base='...'` sees olev URL oma Web app URLiga (jutumärkide sees, ilma lisatühikuteta).
+- Asenda **`YOUR_DEPLOY_ID`** oma Web app URLi keskel olev deploy ID-ga (`.../macros/s/SEE_ID/exec`; võib olla ka kohalikus `.env` failis – `LINGID_DEPLOY_ID`).
 - Kopeeri **ainult** rida, mis algab `javascript:(function(){` ja lõpeb `})();`. Kommentaaride ridu (`//`) ära kopeeri.
 - Brauseris: järjehoidjate riba nähtavaks `Ctrl + Shift + B`.
 - Ribal paremklõps → **Lisa leht** (või Add bookmark).
@@ -245,12 +245,28 @@ Kui pärast uue `Code.gs` deployd on esimene laadimine endiselt väga pikk, või
 
 ---
 
-## Turvalisus
+## Turvalisus ja tundlikud ID-d
+
+### Mis ei ole saladus, mis ikka peab kinni olema
+
+| Väärtus | Kus | Kas GitHubi? |
+|--------|-----|----------------|
+| **Lingid Doc ID** | `DOC_IDS.lingid` **Apps Scriptis** | Reposis on mall **`YOUR_LINGID_DOC_ID`**; päris ID kohalikult (`.env` → `LINGID_DOC_ID`) või ainult script.google.com |
+| **Web App deploy ID** | Järjehoidja URL | Reposis mall **`YOUR_DEPLOY_ID`**; päris väärtus `.env` (`LINGID_DEPLOY_ID`, fail gitignore’is) |
+| **Lingid-doki sisu** | Google Docs | Jagamine **ainult sulle** (või väikele ringile). Ära „Anyone with the link”, kui sisu on isiklik. |
+
+**Doc ID** on dokumendi tunnus URL-is. Keegi, kes teab ID, saab proovida doci avada – kas õnnestub, sõltub **Doc jagamisest**, mitte ID peitmisest. Privaatne doc jääb kinni ka siis, kui ID oleks kuskil näha. Siiski **ära lisa päris Doc ID-d avalikku repot**: see on hea komme ja aitab, kui jagamine kunagi laiemaks läheb.
+
+**Deploy ID** on osa Web App URL-ist. URLi teades saab keegi vormi **proovida** avada; tegelik kaitse on **Execute as: Me** ja **Who has access: Only myself**.
+
+### Üldine
 
 - Andmed (lehe URL ja pealkiri) lähevad sinu brauserist **Google Apps Scripti** ja salvestuvad **sinu** Lingid-dokki.
 - Web app käivitub sinu Google-kontol. Ligipääsu kontrollid on Doc’i ja Web appi seadetest.
 - Järjehoidja töötab ainult siis, kui sa ise seda klõpsad.
 - Kui **Who has access** on **Only myself**, saab vormi avada ainult sisselogitud sinu konto. **Anyone** korral võib vormi avada igaüks, kes teab URLi.
+
+**Teine arvuti:** ära jaga `.env` faili avalikult. Logi samasse Google kontosse, võta Doc ID doki URL-ist ja deploy ID **Deploy → Manage deployments** lehelt (või hoia mõlemas kohas paroolihalduri märkuses).
 
 ---
 
@@ -266,6 +282,8 @@ Kui pärast uue `Code.gs` deployd on esimene laadimine endiselt väga pikk, või
 
 | Kpv | Muudatus |
 |-----|----------|
+| 2025-12-29 | **Turvalisus:** `Code.gs` repo mallis `YOUR_LINGID_DOC_ID`; OPETUS/README – Doc ID, Deploy ID, GitHub ja teine arvuti. `.env.example` + `LINGID_DOC_ID`. |
+| 2025-12-29 | Git: `.gitignore` – `.env`, `build-bookmarklet.ps1`, `.local.js`; järjehoidja mall `YOUR_DEPLOY_ID`. |
 | 2025-12-29 | **Parandus:** `getBodyChildren_` ei kasuta enam olematut `body.getChildren()` (Otsi/Loe/Salvesta andsid `TypeError`). Lapsed kogutakse `getNumChildren()` + `getChild(i)` tsükliga ühte massiivi. |
 | 2025-12-29 | Lisatud ingliskeelne **README.md** (põhineb OPETUS.md-l). Mõlemasse faili lisatud muudatuste logi. |
 | 2025-12-29 | **Kiirus:** `Code.gs` — üks lapsmassiivi läbimine, kiirem duplikaadikontroll, `CacheService` pealkirjapuule ja URL-indeksile (~6 h), cache tühjendamine salvestamisel/liigutamisel/kustutamisel; **LinksHub.html** — laetud puu taaskasutus Korrasta / Laadi pealkirjad; **OPETUS.md** — peatükk „Kiirus ja optimeerimine”. |
